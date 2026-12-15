@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#db2777">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Inventario Rápido</title>
+
+  <!-- Configuración PWA -->
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    body {
+      background-color: #fdf2f8;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .autocomplete-list {
+      max-height: 180px;
+      overflow-y: auto;
+      z-index: 50;
+    }
+    .btn-press:active {
+      transform: scale(0.95);
+    }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="pb-16 text-gray-800">
+
+  <!-- Barra Superior -->
+  <header class="bg-gradient-to-r from-pink-600 to-rose-500 text-white shadow-md sticky top-0 z-40">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex justify-between items-center">
+      <div>
+        <h1 class="text-lg font-bold tracking-tight flex items-center gap-2">
+          <i class="fa-solid fa-boxes-stacked"></i> Inventario Rápido
+        </h1>
+        <p class="text-xs text-pink-100 flex items-center gap-1.5">
+          <span id="indicadorConexion" class="w-2 h-2 rounded-full bg-emerald-300 inline-block"></span>
+          <span>Estilo • Color • Talla</span>
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <!-- Botón Instalar App (aparece cuando el navegador lo permite) -->
+        <button id="btnInstalarPWA" onclick="instalarApp()" class="hidden bg-white text-pink-700 font-bold text-xs px-3 py-2 rounded-xl shadow-sm flex items-center gap-1.5">
+          <i class="fa-solid fa-download"></i> Instalar
+        </button>
+        <button onclick="cargarDatos(true)" title="Sincronizar" class="bg-white/20 hover:bg-white/30 p-2 rounded-xl text-white">
+          <i id="iconoSync" class="fa-solid fa-rotate"></i>
+        </button>
+        <div class="bg-white/20 backdrop-blur-sm px-3 py-1.5 rounded-xl text-right">
+          <span class="text-[10px] uppercase tracking-wider block text-pink-100">Total Stock</span>
+          <span id="totalGlobal" class="text-xl font-extrabold leading-none">0</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-3 pt-4 space-y-5">
+
+    <!-- SELECTOR DE MODO -->
+    <div class="bg-white p-1.5 rounded-2xl shadow-sm border border-pink-100 grid grid-cols-2 gap-1.5">
+      <button id="tabBtnRapido" onclick="cambiarModo('rapido')"
+        class="py-2.5 px-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 bg-pink-600 text-white shadow-sm transition">
+        <i class="fa-solid fa-bolt"></i> Registro 1 a 1
+      </button>
+      <button id="tabBtnCuadricula" onclick="cambiarModo('cuadricula')"
+        class="py-2.5 px-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 text-gray-600 hover:bg-pink-50 transition">
+        <i class="fa-solid fa-table-cells"></i> Llenado por Cuadrícula
+      </button>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODO 1: REGISTRO RÁPIDO 1 A 1                             -->
+    <!-- ========================================================= -->
+    <section id="panelRapido" class="bg-white rounded-2xl shadow-sm border border-pink-100 p-4">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-pink-700">
+          <i class="fa-solid fa-bolt mr-1"></i> Ingreso / Salida Inmediata
+        </h2>
+        <button onclick="limpiarFormulario()" class="text-xs text-gray-400 hover:text-pink-600 underline">
+          Limpiar campos
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="relative">
+          <label class="block text-xs font-semibold text-gray-600 mb-1">1. Estilo / Modelo</label>
+          <input type="text" id="inputEstilo" autocomplete="off" placeholder="Ej. Sandalia Plataforma..."
+            class="w-full px-3 py-2.5 bg-gray-50 border border-gray-300 rounded-xl focus:ring-2 focus:ring-pink-500 outline-none text-sm font-medium"
+            oninput="mostrarSugerencias('estilo')" onfocus="mostrarSugerencias('estilo')">
+          <ul id="sugEstilo" class="autocomplete-list hidden absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg divide-y divide-gray-100"></ul>
+        </div>
+
+        <div class="relative">
+          <label class="block text-xs font-semibold text-gray-600 mb-1">2. Color</label>
+          <input type="text" id="inputColor" autocomplete="off" placeholder="Ej. Negro, Palo Rosa..."
+            class="w-full px-3 py-2.5 bg-gray-50 border border-gray-300 rounded-xl focus:ring-2 focus:ring-pink-500 outline-none text-sm font-medium"
+            oninput="mostrarSugerencias('color')" onfocus="mostrarSugerencias('color')">
+          <ul id="sugColor" class="autocomplete-list hidden absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg divide-y divide-gray-100"></ul>
+        </div>
+
+        <div class="relative">
+          <label class="block text-xs font-semibold text-gray-600 mb-1">3. Talla</label>
+          <input type="text" id="inputTalla" autocomplete="off" placeholder="Ej. 36, 37, M, L..."
+            class="w-full px-3 py-2.5 bg-gray-50 border border-gray-300 rounded-xl focus:ring-2 focus:ring-pink-500 outline-none text-sm font-medium uppercase"
+            oninput="mostrarSugerencias('talla'); actualizarStockActualPreview()" onfocus="mostrarSugerencias('talla')">
+          <ul id="sugTalla" class="autocomplete-list hidden absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg divide-y divide-gray-100"></ul>
+        </div>
+      </div>
+
+      <!-- Indicador de Stock Actual -->
+      <div class="mt-4 bg-pink-50/70 border border-pink-200 rounded-xl p-3 flex items-center justify-between">
+        <div>
+          <span class="text-xs text-gray-500 block">Stock actual de esta talla:</span>
+          <span id="previewSeleccion" class="text-xs font-semibold text-pink-800">Selecciona estilo, color y talla</span>
+        </div>
+        <div class="text-right">
+          <span id="stockActualCombinacion" class="text-2xl font-black text-pink-600">-</span>
+          <span class="text-xs text-gray-500 block">unidades</span>
+        </div>
+      </div>
+
+      <!-- Botonera de Acción Rápida (+1 / -1) -->
+      <div class="mt-3 grid grid-cols-4 gap-2">
+        <button onclick="enviarMovimiento(-5)" class="btn-press bg-red-100 hover:bg-red-200 text-red-700 font-bold py-3 rounded-xl text-sm transition flex flex-col items-center justify-center">
+          <span>-5</span>
+          <span class="text-[10px] font-normal">Quitar</span>
+        </button>
+        <button onclick="enviarMovimiento(-1)" class="btn-press bg-rose-500 hover:bg-rose-600 text-white font-extrabold py-3 rounded-xl text-lg shadow-sm transition flex flex-col items-center justify-center">
+          <span>-1</span>
+          <span class="text-[10px] font-normal">Quitar 1</span>
+        </button>
+        <button onclick="enviarMovimiento(1)" class="btn-press bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3 rounded-xl text-lg shadow-sm transition flex flex-col items-center justify-center">
+          <span>+1</span>
+          <span class="text-[10px] font-normal">Agregar 1</span>
+        </button>
+        <button onclick="enviarMovimiento(5)" class="btn-press bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold py-3 rounded-xl text-sm transition flex flex-col items-center justify-center">
+          <span>+5</span>
+          <span class="text-[10px] font-normal">Agregar</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- MODO 2: LLENADO POR CUADRÍCULA                            -->
+    <!-- ========================================================= -->
+    <section id="panelCuadricula" class="hidden bg-white rounded-2xl shadow-sm border border-pink-100 p-4 space-y-4">
+      <div class="flex flex-wrap justify-between items-center gap-2 border-b border-gray-100 pb-3">
+        <div>
+          <h2 class="text-sm font-bold uppercase tracking-wider text-pink-700">
+            <i class="fa-solid fa-table-cells mr-1"></i> Matriz por Estilo (Color × Talla)
+          </h2>
+          <p class="text-xs text-gray-500">Crea combinaciones en 0 o edita cantidades directo en la tabla</p>
+        </div>
+        <button onclick="reiniciarCuadricula()" class="text-xs text-gray-400 hover:text-pink-600 underline">
+          Nueva matriz
+        </button>
+      </div>
+
+      <div class="relative">
+        <label class="block text-xs font-semibold text-gray-600 mb-1">Estilo a configurar / llenar</label>
+        <div class="flex gap-2">
+          <div class="relative flex-1">
+            <input type="text" id="gridEstilo" autocomplete="off" placeholder="Escribe o selecciona un Estilo..."
+              class="w-full px-3 py-2.5 bg-gray-50 border border-gray-300 rounded-xl focus:ring-2 focus:ring-pink-500 outline-none text-sm font-bold"
+              oninput="mostrarSugerenciasGrid('estilo')" onfocus="mostrarSugerenciasGrid('estilo')">
+            <ul id="sugGridEstilo" class="autocomplete-list hidden absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg divide-y divide-gray-100"></ul>
+          </div>
+          <button onclick="cargarMatrizDeEstilo()" class="bg-pink-600 hover:bg-pink-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm">
+            Cargar
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-pink-50/60 p-3 rounded-xl border border-pink-100">
+        <!-- Agregar Color -->
+        <div class="relative">
+          <label class="block text-[11px] font-bold text-pink-800 mb-1">+ Agregar Color (Fila)</label>
+          <div class="flex gap-1.5">
+            <div class="relative flex-1">
+              <input type="text" id="gridNuevoColor" autocomplete="off" placeholder="Ej. Blanco, Café..."
+                class="w-full px-2.5 py-2 bg-white border border-gray-300 rounded-lg text-xs font-medium outline-none focus:ring-2 focus:ring-pink-500"
+                oninput="mostrarSugerenciasGrid('color')" onfocus="mostrarSugerenciasGrid('color')"
+                onkeydown="if(event.key==='Enter') agregarColorACuadricula()">
+              <ul id="sugGridColor" class="autocomplete-list hidden absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg divide-y divide-gray-100"></ul>
+            </div>
+            <button onclick="agregarColorACuadricula()" class="bg-gray-800 hover:bg-gray-900 text-white px-3 py-2 rounded-lg text-xs font-bold">
+              Agregar
+            </button>
+          </div>
+        </div>
+
+        <!-- Agregar Talla -->
+        <div class="relative">
+          <label class="block text-[11px] font-bold text-pink-800 mb-1">+ Agregar Talla (Columna)</label>
+          <div class="flex gap-1.5">
+            <div class="relative flex-1">
+              <input type="text" id="gridNuevaTalla" autocomplete="off" placeholder="Ej. 35, 36, 37 o S, M..."
+                class="w-full px-2.5 py-2 bg-white border border-gray-300 rounded-lg text-xs font-medium uppercase outline-none focus:ring-2 focus:ring-pink-500"
+                oninput="mostrarSugerenciasGrid('talla')" onfocus="mostrarSugerenciasGrid('talla')"
+                onkeydown="if(event.key==='Enter') agregarTallaACuadricula()">
+              <ul id="sugGridTalla" class="autocomplete-list hidden absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg divide-y divide-gray-100"></ul>
+            </div>
+            <button onclick="agregarTallaACuadricula()" class="bg-gray-800 hover:bg-gray-900 text-white px-3 py-2 rounded-lg text-xs font-bold">
+              Agregar
+            </button>
+          </div>
+          <div class="mt-1.5 flex flex-wrap gap-1">
+            <span class="text-[10px] text-gray-500">Corridas:</span>
+            <button onclick="agregarCorridaTallas(['35','36','37','38','39','40'])" class="text-[10px] bg-white border border-pink-200 text-pink-700 px-1.5 py-0.5 rounded hover:bg-pink-100">Dama 35-40</button>
+            <button onclick="agregarCorridaTallas(['39','40','41','42','43','44'])" class="text-[10px] bg-white border border-pink-200 text-pink-700 px-1.5 py-0.5 rounded hover:bg-pink-100">Caballero 39-44</button>
+            <button onclick="agregarCorridaTallas(['S','M','L','XL'])" class="text-[10px] bg-white border border-pink-200 text-pink-700 px-1.5 py-0.5 rounded hover:bg-pink-100">Ropa S-XL</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="zonaTablaCuadricula" class="overflow-x-auto border border-gray-200 rounded-xl">
+        <div class="p-6 text-center text-xs text-gray-400">
+          Escribe un <b>Estilo</b> y agrega <b>Colores</b> y <b>Tallas</b> para generar la cuadrícula.
+        </div>
+      </div>
+
+      <div class="flex flex-wrap justify-between items-center gap-2 pt-1">
+        <button onclick="ponerTodoEnCeroCuadricula()" class="text-xs text-gray-500 hover:text-rose-600 px-3 py-2 rounded-xl border border-gray-200">
+          <i class="fa-solid fa-0 mr-1"></i> Poner celdas en 0
+        </button>
+        <button onclick="guardarCuadriculaEnServidor()" class="btn-press bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-3 rounded-xl text-sm shadow-sm flex items-center gap-2">
+          <i class="fa-solid fa-floppy-disk"></i> Guardar Cuadrícula (Incluye ceros)
+        </button>
+      </div>
+    </section>
+
+    <!-- Barra de Estado -->
+    <div id="statusBar" class="text-center text-xs h-5 font-semibold text-gray-500"></div>
+
+    <!-- ========================================================= -->
+    <!-- BUSCADOR Y FILTRO DE CEROS                                -->
+    <!-- ========================================================= -->
+    <section class="bg-white rounded-2xl shadow-sm border border-pink-100 p-3 space-y-2">
+      <div class="relative">
+        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3.5 text-gray-400"></i>
+        <input type="text" id="inputBusqueda"
+          placeholder="Buscar por Estilo, Color o Talla (escribe al menos 3 letras o talla)..."
+          class="w-full pl-10 pr-10 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-pink-500 outline-none"
+          oninput="filtrarInventario()">
+        <button id="btnLimpiarBusqueda" onclick="limpiarBusqueda()" class="hidden absolute right-3 top-2.5 text-gray-400 hover:text-gray-600 p-1">
+          <i class="fa-solid fa-circle-xmark"></i>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap justify-between items-center gap-2 px-1">
+        <span class="text-[11px] text-gray-400">Vista agrupada: <b>Estilo → Color → Tallas</b></span>
+        <div class="flex items-center gap-3">
+          <span id="contadorFiltrado" class="text-[11px] font-semibold text-pink-600"></span>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none bg-pink-50 px-2.5 py-1 rounded-lg border border-pink-100">
+            <input type="checkbox" id="chkMostrarCeros" checked onchange="filtrarInventario()" class="accent-pink-600 rounded">
+            <span class="text-[11px] font-semibold text-pink-800">Mostrar en 0</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA AGRUPADA -->
+    <section id="contenedorAgrupado" class="space-y-3">
+      <div class="text-center py-10 text-gray-400">
+        <i class="fa-solid fa-spinner fa-spin text-2xl text-pink-500 mb-2"></i>
+        <p class="text-sm">Sincronizando inventario con Google Sheets...</p>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // CONFIGURACIÓN: PEGA AQUÍ LA URL DE TU WEB APP DE APPS SCRIPT
+    // =========================================================================
+    const API_URL = https://script.google.com/macros/s/AKfycbx9mSKA5j76RBMIhxKevOkQ60dd_I8SP6ATxd2_za3YPH9nUfswnG99Co2sESQ3X2Nj/exec
+
+    let baseDatos = {
+      items: [],
+      estilos: [],
+      colores: [],
+      tallas: [],
+      totalUnidades: 0
+    };
+
+    let gridState = {
+      estilo: '',
+      colores: [],
+      tallas: [],
+      celdas: {}
+    };
+
+    let deferredPrompt = null;
+
+    // Registrar Service Worker para PWA
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW:', err));
+      });
+    }
+
+    // Capturar evento de instalación nativa de Chrome/Edge/Android
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('btnInstalarPWA').classList.remove('hidden');
+    });
+
+    async function instalarApp() {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === 'accepted') {
+        document.getElementById('btnInstalarPWA').classList.add('hidden');
+      }
+      deferredPrompt = null;
+    }
+
+    window.onload = () => {
+      // Cargar caché local inmediato si existe mientras responde Google Sheets
+      const cacheLocal = localStorage.getItem('inventario_cache_v1');
+      if (cacheLocal) {
+        try {
+          baseDatos = JSON.parse(cacheLocal);
+          actualizarUI();
+        } catch (e) {}
+      }
+
+      cargarDatos(false);
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.relative')) {
+          cerrarTodasSugerencias();
+        }
+      });
+    };
+
+    // =========================================================================
+    // COMUNICACIÓN CON GOOGLE APPS SCRIPT (FETCH)
+    // =========================================================================
+    async function cargarDatos(mostrarAviso = false) {
+      if (API_URL.includes('PEGA_AQUI')) {
+        mostrarEstado('⚠️ Falta pegar tu API_URL de Apps Script en index.html', 'text-amber-600');
+        return;
+      }
+
+      const icono = document.getElementById('iconoSync');
+      icono.classList.add('fa-spin');
+      if (mostrarAviso) mostrarEstado('Sincronizando con Google Sheets...', 'text-pink-600');
+
+      try {
+        const response = await fetch(API_URL);
+        const json = await response.json();
+        if (!json.ok) throw new Error(json.error || 'Error al obtener datos');
+
+        baseDatos = json.datos;
+        localStorage.setItem('inventario_cache_v1', JSON.stringify(baseDatos));
+        actualizarUI();
+        document.getElementById('indicadorConexion').className = 'w-2 h-2 rounded-full bg-emerald-300 inline-block';
+        if (mostrarAviso) mostrarEstado('✓ Inventario actualizado', 'text-emerald-600');
+      } catch (err) {
+        document.getElementById('indicadorConexion').className = 'w-2 h-2 rounded-full bg-amber-300 inline-block';
+        mostrarEstado('⚠️ Modo sin conexión o error de red: ' + err.message, 'text-amber-600');
+      } finally {
+        icono.classList.remove('fa-spin');
+      }
+    }
+
+    async function enviarMovimiento(delta, estOverride = null, colOverride = null, talOverride = null) {
+      const estilo = estOverride || document.getElementById('inputEstilo').value.trim();
+      const color = colOverride || document.getElementById('inputColor').value.trim();
+      const talla = talOverride || document.getElementById('inputTalla').value.trim().toUpperCase();
+
+      if (!estilo || !color || !talla) {
+        mostrarEstado('⚠️ Ingresa Estilo, Color y Talla primero', 'text-amber-600');
+        return;
+      }
+
+      if (estOverride) {
+        document.getElementById('inputEstilo').value = estilo;
+        document.getElementById('inputColor').value = color;
+        document.getElementById('inputTalla').value = talla;
+      }
+
+      mostrarEstado(delta > 0 ? `Guardando +${delta}...` : `Restando ${delta}...`, 'text-pink-600');
+
+      try {
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            accion: 'ajustar',
+            estilo: estilo,
+            color: color,
+            talla: talla,
+            delta: delta
+          })
+        });
+
+        const json = await response.json();
+        if (!json.ok) throw new Error(json.error || 'Error al guardar');
+
+        baseDatos = json.datos;
+        localStorage.setItem('inventario_cache_v1', JSON.stringify(baseDatos));
+        actualizarUI();
+        const signo = delta > 0 ? `+${delta}` : delta;
+        mostrarEstado(`✓ Actualizado (${signo}) • Nuevo stock: ${json.nuevoStock}`, 'text-emerald-600');
+      } catch (err) {
+        mostrarEstado(`❌ ${err.message}`, 'text-red-600');
+      }
+    }
+
+    async function guardarCuadriculaEnServidor() {
+      const estilo = capitalizar(document.getElementById('gridEstilo').value);
+      if (!estilo || gridState.colores.length === 0 || gridState.tallas.length === 0) {
+        mostrarEstado('⚠️ Completa Estilo, al menos 1 Color y 1 Talla en la cuadrícula', 'text-amber-600');
+        return;
+      }
+
+      const lote = [];
+      gridState.colores.forEach(c => {
+        gridState.tallas.forEach(t => {
+          const key = `${c}|${t}`;
+          const cantidad = Math.max(0, parseInt(gridState.celdas[key], 10) || 0);
+          lote.push({ estilo, color: c, talla: t, cantidad });
+        });
+      });
+
+      mostrarEstado(`Guardando ${lote.length} combinaciones de "${estilo}"...`, 'text-pink-600');
+
+      try {
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            accion: 'lote',
+            registros: lote
+          })
+        });
+
+        const json = await response.json();
+        if (!json.ok) throw new Error(json.error || 'Error al guardar lote');
+
+        baseDatos = json.datos;
+        localStorage.setItem('inventario_cache_v1', JSON.stringify(baseDatos));
+        actualizarUI();
+        mostrarEstado(`✓ Matriz de "${estilo}" guardada (${lote.length} tallas/colores)`, 'text-emerald-600');
+      } catch (err) {
+        mostrarEstado(`❌ ${err.message}`, 'text-red-600');
+      }
+    }
+
+    // =========================================================================
+    // INTERFAZ, AUTOCOMPLETADO Y CUADRÍCULA
+    // =========================================================================
+    function cambiarModo(modo) {
+      const btnRap = document.getElementById('tabBtnRapido');
+      const btnCua = document.getElementById('tabBtnCuadricula');
+      const panRap = document.getElementById('panelRapido');
+      const panCua = document.getElementById('panelCuadricula');
+
+      if (modo === 'rapido') {
+        btnRap.className = 'py-2.5 px-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 bg-pink-600 text-white shadow-sm transition';
+        btnCua.className = 'py-2.5 px-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 text-gray-600 hover:bg-pink-50 transition';
+        panRap.classList.remove('hidden');
+        panCua.classList.add('hidden');
+      } else {
+        btnCua.className = 'py-2.5 px-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 bg-pink-600 text-white shadow-sm transition';
+        btnRap.className = 'py-2.5 px-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 text-gray-600 hover:bg-pink-50 transition';
+        panCua.classList.remove('hidden');
+        panRap.classList.add('hidden');
+
+        const estRapido = document.getElementById('inputEstilo').value.trim();
+        if (estRapido && !document.getElementById('gridEstilo').value.trim()) {
+          document.getElementById('gridEstilo').value = estRapido;
+          cargarMatrizDeEstilo();
+        }
+      }
+    }
+
+    function actualizarUI() {
+      document.getElementById('totalGlobal').textContent = baseDatos.totalUnidades;
+      actualizarStockActualPreview();
+      filtrarInventario();
+    }
+
+    function mostrarSugerencias(tipo) {
+      cerrarTodasSugerencias();
+      let input, listaEl, fuente;
+
+      if (tipo === 'estilo') {
+        input = document.getElementById('inputEstilo');
+        listaEl = document.getElementById('sugEstilo');
+        fuente = baseDatos.estilos;
+      } else if (tipo === 'color') {
+        input = document.getElementById('inputColor');
+        listaEl = document.getElementById('sugColor');
+        fuente = baseDatos.colores;
+      } else {
+        input = document.getElementById('inputTalla');
+        listaEl = document.getElementById('sugTalla');
+        fuente = baseDatos.tallas;
+      }
+
+      const texto = input.value.trim().toLowerCase();
+      const coincidencias = texto === ''
+        ? fuente.slice(0, 15)
+        : fuente.filter(item => item.toLowerCase().includes(texto));
+
+      if (coincidencias.length === 0) return;
+
+      listaEl.innerHTML = coincidencias.map(item => `
+        <li class="px-3 py-2 text-sm hover:bg-pink-50 cursor-pointer flex justify-between items-center"
+            onclick="seleccionarSugerencia('${tipo}', '${item.replace(/'/g, "\\'")}')">
+          <span class="font-medium text-gray-700">${item}</span>
+          <i class="fa-solid fa-arrow-turn-up text-xs text-gray-300 -rotate-90"></i>
+        </li>
+      `).join('');
+
+      listaEl.classList.remove('hidden');
+      actualizarStockActualPreview();
+    }
+
+    function seleccionarSugerencia(tipo, valor) {
+      if (tipo === 'estilo') {
+        document.getElementById('inputEstilo').value = valor;
+        document.getElementById('inputColor').focus();
+      } else if (tipo === 'color') {
+        document.getElementById('inputColor').value = valor;
+        document.getElementById('inputTalla').focus();
+      } else {
+        document.getElementById('inputTalla').value = valor;
+      }
+      cerrarTodasSugerencias();
+      actualizarStockActualPreview();
+    }
+
+    function cerrarTodasSugerencias() {
+      ['sugEstilo', 'sugColor', 'sugTalla', 'sugGridEstilo', 'sugGridColor', 'sugGridTalla'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+    }
+
+    function actualizarStockActualPreview() {
+      const est = document.getElementById('inputEstilo').value.trim().toLowerCase();
+      const col = document.getElementById('inputColor').value.trim().toLowerCase();
+      const tal = document.getElementById('inputTalla').value.trim().toUpperCase();
+
+      const previewLabel = document.getElementById('previewSeleccion');
+      const stockNum = document.getElementById('stockActualCombinacion');
+
+      if (!est || !col || !tal) {
+        previewLabel.textContent = 'Completa Estilo, Color y Talla para ver stock';
+        stockNum.textContent = '-';
+        return;
+      }
+
+      previewLabel.textContent = `${document.getElementById('inputEstilo').value.trim()} • ${document.getElementById('inputColor').value.trim()} • Talla ${tal}`;
+
+      const encontrado = baseDatos.items.find(i =>
+        i.estilo.toLowerCase() === est &&
+        i.color.toLowerCase() === col &&
+        i.talla.toUpperCase() === tal
+      );
+
+      stockNum.textContent = encontrado ? encontrado.stock : 0;
+    }
+
+    function mostrarEstado(msg, colorClass) {
+      const bar = document.getElementById('statusBar');
+      bar.className = `text-center text-xs h-5 font-semibold ${colorClass}`;
+      bar.textContent = msg;
+    }
+
+    function limpiarFormulario() {
+      document.getElementById('inputEstilo').value = '';
+      document.getElementById('inputColor').value = '';
+      document.getElementById('inputTalla').value = '';
+      actualizarStockActualPreview();
+      document.getElementById('inputEstilo').focus();
+    }
+
+    // --- CUADRÍCULA ---
+    function mostrarSugerenciasGrid(tipo) {
+      cerrarTodasSugerencias();
+      let input, listaEl, fuente;
+
+      if (tipo === 'estilo') {
+        input = document.getElementById('gridEstilo');
+        listaEl = document.getElementById('sugGridEstilo');
+        fuente = baseDatos.estilos;
+      } else if (tipo === 'color') {
+        input = document.getElementById('gridNuevoColor');
+        listaEl = document.getElementById('sugGridColor');
+        fuente = baseDatos.colores;
+      } else {
+        input = document.getElementById('gridNuevaTalla');
+        listaEl = document.getElementById('sugGridTalla');
+        fuente = baseDatos.tallas;
+      }
+
+      const texto = input.value.trim().toLowerCase();
+      const coincidencias = texto === ''
+        ? fuente.slice(0, 15)
+        : fuente.filter(item => item.toLowerCase().includes(texto));
+
+      if (coincidencias.length === 0) return;
+
+      listaEl.innerHTML = coincidencias.map(item => `
+        <li class="px-3 py-2 text-xs hover:bg-pink-50 cursor-pointer flex justify-between items-center"
+            onclick="seleccionarSugerenciaGrid('${tipo}', '${item.replace(/'/g, "\\'")}')">
+          <span class="font-semibold text-gray-700">${item}</span>
+          <i class="fa-solid fa-plus text-[10px] text-pink-400"></i>
+        </li>
+      `).join('');
+
+      listaEl.classList.remove('hidden');
+    }
+
+    function seleccionarSugerenciaGrid(tipo, valor) {
+      cerrarTodasSugerencias();
+      if (tipo === 'estilo') {
+        document.getElementById('gridEstilo').value = valor;
+        cargarMatrizDeEstilo();
+      } else if (tipo === 'color') {
+        document.getElementById('gridNuevoColor').value = valor;
+        agregarColorACuadricula();
+      } else {
+        document.getElementById('gridNuevaTalla').value = valor;
+        agregarTallaACuadricula();
+      }
+    }
+
+    function capitalizar(txt) {
+      return String(txt || '').trim().replace(/\s+/g, ' ').toLowerCase().replace(/\b\w/g, l => l.toUpperCase());
+    }
+
+    function cargarMatrizDeEstilo() {
+      const estRaw = document.getElementById('gridEstilo').value.trim();
+      if (!estRaw) {
+        mostrarEstado('⚠️ Escribe el nombre del Estilo primero', 'text-amber-600');
+        return;
+      }
+
+      const estNorm = capitalizar(estRaw);
+      document.getElementById('gridEstilo').value = estNorm;
+
+      const itemsEstilo = baseDatos.items.filter(i => i.estilo.toLowerCase() === estNorm.toLowerCase());
+      const coloresSet = new Set(gridState.estilo.toLowerCase() === estNorm.toLowerCase() ? gridState.colores : []);
+      const tallasSet = new Set(gridState.estilo.toLowerCase() === estNorm.toLowerCase() ? gridState.tallas : []);
+      const celdas = gridState.estilo.toLowerCase() === estNorm.toLowerCase() ? { ...gridState.celdas } : {};
+
+      itemsEstilo.forEach(it => {
+        coloresSet.add(it.color);
+        tallasSet.add(it.talla);
+        celdas[`${it.color}|${it.talla}`] = it.stock;
+      });
+
+      gridState = {
+        estilo: estNorm,
+        colores: Array.from(coloresSet),
+        tallas: Array.from(tallasSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+        celdas: celdas
+      };
+
+      renderizarTablaCuadricula();
+    }
+
+    function agregarColorACuadricula() {
+      if (!document.getElementById('gridEstilo').value.trim()) {
+        mostrarEstado('⚠️ Primero escribe el Estilo arriba', 'text-amber-600');
+        document.getElementById('gridEstilo').focus();
+        return;
+      }
+      if (!gridState.estilo) cargarMatrizDeEstilo();
+
+      const input = document.getElementById('gridNuevoColor');
+      const color = capitalizar(input.value);
+      if (!color) return;
+
+      if (!gridState.colores.some(c => c.toLowerCase() === color.toLowerCase())) {
+        gridState.colores.push(color);
+      }
+      gridState.tallas.forEach(t => {
+        const key = `${color}|${t}`;
+        if (gridState.celdas[key] === undefined) gridState.celdas[key] = 0;
+      });
+
+      input.value = '';
+      renderizarTablaCuadricula();
+    }
+
+    function agregarTallaACuadricula() {
+      if (!document.getElementById('gridEstilo').value.trim()) {
+        mostrarEstado('⚠️ Primero escribe el Estilo arriba', 'text-amber-600');
+        document.getElementById('gridEstilo').focus();
+        return;
+      }
+      if (!gridState.estilo) cargarMatrizDeEstilo();
+
+      const input = document.getElementById('gridNuevaTalla');
+      const talla = input.value.trim().toUpperCase();
+      if (!talla) return;
+
+      if (!gridState.tallas.includes(talla)) {
+        gridState.tallas.push(talla);
+        gridState.tallas.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      }
+      gridState.colores.forEach(c => {
+        const key = `${c}|${talla}`;
+        if (gridState.celdas[key] === undefined) gridState.celdas[key] = 0;
+      });
+
+      input.value = '';
+      renderizarTablaCuadricula();
+    }
+
+    function agregarCorridaTallas(listaTallas) {
+      if (!document.getElementById('gridEstilo').value.trim()) {
+        mostrarEstado('⚠️ Primero escribe el Estilo arriba', 'text-amber-600');
+        document.getElementById('gridEstilo').focus();
+        return;
+      }
+      if (!gridState.estilo) cargarMatrizDeEstilo();
+
+      listaTallas.forEach(t => {
+        if (!gridState.tallas.includes(t)) gridState.tallas.push(t);
+        gridState.colores.forEach(c => {
+          const key = `${c}|${t}`;
+          if (gridState.celdas[key] === undefined) gridState.celdas[key] = 0;
+        });
+      });
+      gridState.tallas.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      renderizarTablaCuadricula();
+    }
+
+    function actualizarValorCelda(color, talla, valorRaw) {
+      const val = Math.max(0, parseInt(valorRaw, 10) || 0);
+      gridState.celdas[`${color}|${talla}`] = val;
+      actualizarTotalesCuadriculaDOM();
+    }
+
+    function deltaCeldaCuadricula(color, talla, delta) {
+      const key = `${color}|${talla}`;
+      const actual = gridState.celdas[key] || 0;
+      const nuevo = Math.max(0, actual + delta);
+      gridState.celdas[key] = nuevo;
+
+      const inputEl = document.getElementById(`cell_${btoa(encodeURIComponent(key))}`);
+      if (inputEl) inputEl.value = nuevo;
+      actualizarTotalesCuadriculaDOM();
+    }
+
+    function actualizarTotalesCuadriculaDOM() {
+      let granTotal = 0;
+      gridState.colores.forEach(c => {
+        let subColor = 0;
+        gridState.tallas.forEach(t => {
+          subColor += (gridState.celdas[`${c}|${t}`] || 0);
+        });
+        granTotal += subColor;
+        const subEl = document.getElementById(`rowTotal_${btoa(encodeURIComponent(c))}`);
+        if (subEl) subEl.textContent = subColor;
+      });
+      const totEl = document.getElementById('gridGranTotal');
+      if (totEl) totEl.textContent = granTotal;
+    }
+
+    function ponerTodoEnCeroCuadricula() {
+      Object.keys(gridState.celdas).forEach(k => gridState.celdas[k] = 0);
+      renderizarTablaCuadricula();
+    }
+
+    function reiniciarCuadricula() {
+      document.getElementById('gridEstilo').value = '';
+      document.getElementById('gridNuevoColor').value = '';
+      document.getElementById('gridNuevaTalla').value = '';
+      gridState = { estilo: '', colores: [], tallas: [], celdas: {} };
+      renderizarTablaCuadricula();
+    }
+
+    function renderizarTablaCuadricula() {
+      const cont = document.getElementById('zonaTablaCuadricula');
+
+      if (!gridState.estilo || (gridState.colores.length === 0 && gridState.tallas.length === 0)) {
+        cont.innerHTML = `<div class="p-6 text-center text-xs text-gray-400">Escribe un <b>Estilo</b> y agrega <b>Colores</b> y <b>Tallas</b> para generar la cuadrícula.</div>`;
+        return;
+      }
+      if (gridState.colores.length === 0) {
+        cont.innerHTML = `<div class="p-4 text-center text-xs text-amber-600 font-medium">Tallas listas (${gridState.tallas.join(', ')}). Ahora agrega al menos un <b>Color</b>.</div>`;
+        return;
+      }
+      if (gridState.tallas.length === 0) {
+        cont.innerHTML = `<div class="p-4 text-center text-xs text-amber-600 font-medium">Colores listos (${gridState.colores.join(', ')}). Ahora agrega al menos una <b>Talla</b>.</div>`;
+        return;
+      }
+
+      let html = `
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-pink-100/80 text-pink-900 text-xs border-b border-pink-200">
+              <th class="py-2.5 px-3 font-bold sticky left-0 bg-pink-100 z-10 min-w-[110px]">Color \\ Talla</th>
+              ${gridState.tallas.map(t => `<th class="py-2.5 px-2 text-center font-extrabold min-w-[92px]">Talla ${t}</th>`).join('')}
+              <th class="py-2.5 px-3 text-center font-bold bg-pink-200/60">Total</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100 text-xs">
+      `;
+
+      let granTotal = 0;
+
+      gridState.colores.forEach(c => {
+        const cEsc = c.replace(/'/g, "\\'");
+        const rowId = btoa(encodeURIComponent(c));
+        let totalFila = 0;
+
+        html += `<tr class="hover:bg-pink-50/30">
+          <td class="py-2 px-3 font-bold text-gray-800 sticky left-0 bg-white z-10 border-r border-gray-100">${c}</td>`;
+
+        gridState.tallas.forEach(t => {
+          const tEsc = t.replace(/'/g, "\\'");
+          const key = `${c}|${t}`;
+          const val = gridState.celdas[key] !== undefined ? gridState.celdas[key] : 0;
+          gridState.celdas[key] = val;
+          totalFila += val;
+          const cellId = btoa(encodeURIComponent(key));
+
+          html += `
+            <td class="p-1.5 text-center">
+              <div class="inline-flex items-center border border-gray-300 rounded-lg overflow-hidden bg-gray-50">
+                <button type="button" onclick="deltaCeldaCuadricula('${cEsc}', '${tEsc}', -1)"
+                  class="px-2 py-1.5 bg-gray-100 hover:bg-rose-100 text-rose-600 font-bold">-</button>
+                <input type="number" min="0" id="cell_${cellId}" value="${val}"
+                  onchange="actualizarValorCelda('${cEsc}', '${tEsc}', this.value)"
+                  onfocus="this.select()"
+                  class="w-10 text-center font-extrabold text-gray-900 bg-white py-1 text-xs outline-none">
+                <button type="button" onclick="deltaCeldaCuadricula('${cEsc}', '${tEsc}', 1)"
+                  class="px-2 py-1.5 bg-gray-100 hover:bg-emerald-100 text-emerald-700 font-bold">+</button>
+              </div>
+            </td>
+          `;
+        });
+
+        granTotal += totalFila;
+        html += `<td id="rowTotal_${rowId}" class="py-2 px-3 text-center font-extrabold text-pink-700 bg-pink-50/40">${totalFila}</td></tr>`;
+      });
+
+      html += `
+          </tbody>
+          <tfoot>
+            <tr class="bg-gray-100 font-bold text-xs border-t border-gray-200">
+              <td class="py-2 px-3 sticky left-0 bg-gray-100 z-10">Total Estilo</td>
+              <td colspan="${gridState.tallas.length}" class="py-2 px-3 text-right text-gray-500">Unidades en matriz:</td>
+              <td id="gridGranTotal" class="py-2 px-3 text-center font-black text-pink-700 text-sm">${granTotal}</td>
+            </tr>
+          </tfoot>
+        </table>
+      `;
+
+      cont.innerHTML = html;
+    }
+
+    // --- BUSCADOR Y VISTA AGRUPADA ---
+    function filtrarInventario() {
+      const q = document.getElementById('inputBusqueda').value.trim().toLowerCase();
+      const mostrarCeros = document.getElementById('chkMostrarCeros').checked;
+      const btnClear = document.getElementById('btnLimpiarBusqueda');
+      const contadorEl = document.getElementById('contadorFiltrado');
+
+      btnClear.classList.toggle('hidden', q.length === 0);
+
+      let itemsFiltrados = mostrarCeros
+        ? [...baseDatos.items]
+        : baseDatos.items.filter(i => i.stock > 0);
+
+      if (q.length >= 3) {
+        itemsFiltrados = itemsFiltrados.filter(i =>
+          i.estilo.toLowerCase().includes(q) ||
+          i.color.toLowerCase().includes(q) ||
+          i.talla.toLowerCase().includes(q)
+        );
+        const sumaFiltrada = itemsFiltrados.reduce((acc, i) => acc + i.stock, 0);
+        contadorEl.textContent = `Coincidencias: ${sumaFiltrada} uds.`;
+      } else if (q.length > 0 && q.length < 3) {
+        const coincidenciaTalla = itemsFiltrados.filter(i => i.talla.toLowerCase() === q);
+        if (coincidenciaTalla.length > 0) {
+          itemsFiltrados = coincidenciaTalla;
+          const sumaFiltrada = itemsFiltrados.reduce((acc, i) => acc + i.stock, 0);
+          contadorEl.textContent = `Talla "${q.toUpperCase()}": ${sumaFiltrada} uds.`;
+        } else {
+          contadorEl.textContent = 'Escribe 3 letras...';
+        }
+      } else {
+        contadorEl.textContent = '';
+      }
+
+      renderizarVistaAgrupada(itemsFiltrados);
+    }
+
+    function limpiarBusqueda() {
+      document.getElementById('inputBusqueda').value = '';
+      filtrarInventario();
+    }
+
+    function renderizarVistaAgrupada(items) {
+      const contenedor = document.getElementById('contenedorAgrupado');
+
+      if (items.length === 0) {
+        contenedor.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 text-center border border-dashed border-gray-300 text-gray-400">
+            <i class="fa-solid fa-box-open text-3xl mb-2"></i>
+            <p class="text-sm font-medium">No hay productos registrados para mostrar</p>
+          </div>`;
+        return;
+      }
+
+      const grupos = {};
+
+      items.forEach(item => {
+        if (!grupos[item.estilo]) {
+          grupos[item.estilo] = { totalEstilo: 0, colores: {} };
+        }
+        if (!grupos[item.estilo].colores[item.color]) {
+          grupos[item.estilo].colores[item.color] = { totalColor: 0, tallas: [] };
+        }
+
+        grupos[item.estilo].totalEstilo += item.stock;
+        grupos[item.estilo].colores[item.color].totalColor += item.stock;
+        grupos[item.estilo].colores[item.color].tallas.push(item);
+      });
+
+      let html = '';
+
+      Object.keys(grupos).sort().forEach(estilo => {
+        const dataEstilo = grupos[estilo];
+        const estEsc = estilo.replace(/'/g, "\\'");
+
+        html += `
+          <div class="bg-white rounded-2xl shadow-sm border border-pink-100 overflow-hidden">
+            <div class="bg-pink-100/60 px-4 py-2.5 flex justify-between items-center border-b border-pink-100">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-pink-600"></span>
+                <h3 class="font-bold text-gray-800 text-base">${estilo}</h3>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="abrirEstiloEnCuadricula('${estEsc}')" title="Editar en cuadrícula"
+                  class="text-xs bg-white hover:bg-pink-50 text-pink-700 border border-pink-200 px-2.5 py-1 rounded-full font-semibold">
+                  <i class="fa-solid fa-table-cells mr-1"></i>Matriz
+                </button>
+                <span class="bg-pink-600 text-white text-xs font-bold px-2.5 py-1 rounded-full">
+                  Total: ${dataEstilo.totalEstilo}
+                </span>
+              </div>
+            </div>
+
+            <div class="divide-y divide-gray-100">
+        `;
+
+        Object.keys(dataEstilo.colores).sort().forEach(color => {
+          const dataColor = dataEstilo.colores[color];
+          dataColor.tallas.sort((a, b) => a.talla.localeCompare(b.talla, undefined, { numeric: true }));
+
+          html += `
+            <div class="p-3.5">
+              <div class="flex justify-between items-center mb-2.5">
+                <span class="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
+                  <i class="fa-solid fa-palette text-pink-400 text-xs"></i> ${color}
+                </span>
+                <span class="text-xs font-bold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-md">
+                  Subtotal: ${dataColor.totalColor}
+                </span>
+              </div>
+
+              <div class="flex flex-wrap gap-2">
+          `;
+
+          dataColor.tallas.forEach(t => {
+            const colEsc = color.replace(/'/g, "\\'");
+            const talEsc = t.talla.replace(/'/g, "\\'");
+            const esCero = t.stock === 0;
+
+            html += `
+              <div class="inline-flex items-center ${esCero ? 'bg-amber-50/60 border-amber-300 border-dashed' : 'bg-gray-50 border-gray-200'} border rounded-xl overflow-hidden">
+                <button onclick="enviarMovimiento(-1, '${estEsc}', '${colEsc}', '${talEsc}')"
+                  class="px-2 py-1.5 bg-gray-100 hover:bg-rose-100 text-rose-600 font-bold text-xs transition" title="Restar 1">
+                  -
+                </button>
+                <div onclick="seleccionarCombinacionDesdeLista('${estEsc}', '${colEsc}', '${talEsc}')"
+                  class="px-2.5 py-1 text-center cursor-pointer hover:bg-pink-50">
+                  <span class="text-[11px] text-gray-500 block leading-none">Talla <b>${t.talla}</b></span>
+                  <span class="text-sm font-extrabold ${esCero ? 'text-amber-600' : 'text-gray-900'} leading-tight">${t.stock}</span>
+                </div>
+                <button onclick="enviarMovimiento(1, '${estEsc}', '${colEsc}', '${talEsc}')"
+                  class="px-2 py-1.5 bg-gray-100 hover:bg-emerald-100 text-emerald-700 font-bold text-xs transition" title="Sumar 1">
+                  +
+                </button>
+              </div>
+            `;
+          });
+
+          html += `
+              </div>
+            </div>
+          `;
+        });
+
+        html += `
+            </div>
+          </div>
+        `;
+      });
+
+      contenedor.innerHTML = html;
+    }
+
+    function abrirEstiloEnCuadricula(estilo) {
+      cambiarModo('cuadricula');
+      document.getElementById('gridEstilo').value = estilo;
+      cargarMatrizDeEstilo();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function seleccionarCombinacionDesdeLista(estilo, color, talla) {
+      cambiarModo('rapido');
+      document.getElementById('inputEstilo').value = estilo;
+      document.getElementById('inputColor').value = color;
+      document.getElementById('inputTalla').value = talla;
+      actualizarStockActualPreview();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  </script>
+</body>
+</html>
