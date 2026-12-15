@@ -285,9 +285,9 @@
 
   <script>
     // =========================================================================
-    // CONFIGURACIÓN: PEGA AQUÍ LA URL DE TU WEB APP DE APPS SCRIPT
+    // URL DE TU WEB APP DE APPS SCRIPT CONFIGURADA
     // =========================================================================
-    const API_URL = https://script.google.com/macros/s/AKfycbx9mSKA5j76RBMIhxKevOkQ60dd_I8SP6ATxd2_za3YPH9nUfswnG99Co2sESQ3X2Nj/exec;
+    const API_URL = 'https://script.google.com/macros/s/AKfycbz9mJfJPauy3JSB3uBU86kFsVeuzy-q93GBugCef4dictXnX6tAlrLcAb3056hLSXpB/exec';
 
     let baseDatos = {
       items: [],
@@ -331,7 +331,6 @@
     }
 
     window.onload = () => {
-      // Cargar caché local inmediato si existe mientras responde Google Sheets
       const cacheLocal = localStorage.getItem('inventario_cache_v1');
       if (cacheLocal) {
         try {
@@ -353,11 +352,6 @@
     // COMUNICACIÓN CON GOOGLE APPS SCRIPT (FETCH)
     // =========================================================================
     async function cargarDatos(mostrarAviso = false) {
-      if (API_URL.includes('PEGA_AQUI')) {
-        mostrarEstado('⚠️ Falta pegar tu API_URL de Apps Script en index.html', 'text-amber-600');
-        return;
-      }
-
       const icono = document.getElementById('iconoSync');
       icono.classList.add('fa-spin');
       if (mostrarAviso) mostrarEstado('Sincronizando con Google Sheets...', 'text-pink-600');
